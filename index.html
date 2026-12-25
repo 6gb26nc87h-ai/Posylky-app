@@ -70,6 +70,24 @@ h1{font-size:25px;margin:3px 0 0;line-height:1.2}.status{font-size:12px;color:va
 .summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.summary-row{background:var(--panel2);padding:11px;border-radius:12px}.summary-row small{display:block;color:var(--muted)}.summary-row b{font-size:20px}
 .toast{position:fixed;left:18px;right:18px;bottom:100px;background:#202631;color:white;padding:12px 15px;border-radius:12px;text-align:center;z-index:60;box-shadow:var(--shadow)}
 @media(min-width:600px){.metrics{grid-template-columns:repeat(3,1fr)}.parcel{padding:15px 16px 13px 18px}.parcel-name{font-size:16px}}
+
+#printArea{display:none}
+@media print{
+ @page{size:A4 portrait;margin:7mm}
+ body{display:block!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;background:#fff!important;color:#111!important;font:8.5px/1.18 Arial,sans-serif!important}
+ body>*:not(#printArea){display:none!important}
+ #printArea{display:block!important;color:#111!important;background:#fff!important}
+ #printArea h2{font-size:13px;margin:0 0 5px}
+ #printArea .print-sub{font-size:8px;margin:0 0 6px;color:#444}
+ #printArea table{border-collapse:collapse;width:100%;table-layout:fixed;font:8px/1.16 Arial,sans-serif}
+ #printArea thead{display:table-header-group}
+ #printArea tr{break-inside:avoid;page-break-inside:avoid}
+ #printArea td,#printArea th{border:1px solid #555;padding:3px 4px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+ #printArea th{background:#eee;font-size:8px}
+ #printArea th:nth-child(1){width:7%}#printArea th:nth-child(2){width:21%}#printArea th:nth-child(3){width:19%}#printArea th:nth-child(4){width:17%}#printArea th:nth-child(5){width:7%}#printArea th:nth-child(6){width:29%}
+ #printArea td:nth-child(1){font-weight:bold}
+ #printArea .print-muted{color:#444}
+}
 </style>
 </head>
 <body>
@@ -219,9 +237,15 @@ function exportExcel(){
  }
 }
 function driverExport(){const a=items().map(p=>({number:p.number,name:p.fullName,city:p.city,branch:p.branch,phone:p.phone,places:p.places,note:p.note}));if(!a.length)return alert("У рейсі немає посилок.");const rows=[["№","Отримувач","Місто","Відділення","Телефон","Місць","Примітка"],...a.map(p=>[p.number,p.name,p.city,p.branch,p.phone,p.places,p.note])];const csv=rows.map(r=>r.map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(";")).join("\n");download(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),`Водій_Рейс_${safeName(currentTrip())}.csv`)}
-function printTrip(){const a=items();if(!a.length)return alert("У рейсі немає посилок.");const html=`<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Рейс ${esc(currentTrip())}</title><style>
-@page{size:A4 portrait;margin:7mm}*{box-sizing:border-box}body{font:8.5px/1.18 Arial,sans-serif;color:#111;margin:0}h2{font-size:13px;margin:0 0 5px}.sub{font-size:8px;margin:0 0 6px;color:#444}.print-actions{position:sticky;top:0;background:#fff;padding:10px 0 12px;border-bottom:1px solid #ddd;margin-bottom:10px;z-index:5}.print-actions button{background:#1268d6;color:#fff;border:0;border-radius:9px;padding:12px 18px;font-size:16px;font-weight:700;width:100%}.print-hint{font:13px/1.4 Arial,sans-serif;color:#555;margin:8px 0 0}table{border-collapse:collapse;width:100%;table-layout:fixed}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}td,th{border:1px solid #555;padding:3px 4px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eee;font-size:8px}td:nth-child(1){width:7%;font-weight:bold}th:nth-child(1){width:7%}th:nth-child(2){width:21%}th:nth-child(3){width:19%}th:nth-child(4){width:17%}th:nth-child(5){width:7%}th:nth-child(6){width:29%}.muted{color:#444}@media screen{body{padding:10px}table{font-size:10px}}@media print{.print-actions{display:none!important}body{padding:0}}
-</style></head><body><div class="print-actions"><button type="button" id="doPrint">🖨️ Надрукувати / Зберегти PDF</button><p class="print-hint">Якщо друк не відкриється автоматично, натисніть кнопку вище. На iPhone також можна скористатися кнопкою «Поділитися» → «Друк».</p></div><h2>Рейс ${esc(currentTrip())} — ${a.length} посилок</h2><p class="sub">Список відправлень · Дата друку: ${new Date().toLocaleDateString('uk-UA')}</p><table><thead><tr><th>№</th><th>Отримувач / телефон</th><th>Куди</th><th>Вантаж</th><th>Оплата</th><th>Примітка</th></tr></thead><tbody>${a.map(p=>`<tr><td>${esc(p.number)}</td><td>${esc(p.fullName)}<br><span class="muted">${esc(p.phone)}</span></td><td>${esc(p.city)}<br><span class="muted">${esc(p.branch)}</span></td><td>${esc(p.places)} місць<br>Факт ${esc(p.weight)}<br>Об’єм ${esc(p.volume)}</td><td>${p.ourPayment?"✓":""}</td><td>${esc(p.note)}</td></tr>`).join("")}</tbody></table><script>document.getElementById('doPrint').addEventListener('click',()=>window.print());<\/script></body></html>`;const w=window.open("","_blank");if(!w)return alert("Дозвольте спливаючі вікна для друку.");w.document.open();w.document.write(html);w.document.close()}
+function printTrip(){
+ const a=items();
+ if(!a.length)return alert("У рейсі немає посилок.");
+ let area=document.getElementById("printArea");
+ if(!area){area=document.createElement("section");area.id="printArea";document.body.appendChild(area)}
+ area.innerHTML=`<h2>Рейс ${esc(currentTrip())} — ${a.length} посилок</h2><p class="print-sub">Список відправлень · Дата друку: ${new Date().toLocaleDateString('uk-UA')}</p><table><thead><tr><th>№</th><th>Отримувач / телефон</th><th>Куди</th><th>Вантаж</th><th>Оплата</th><th>Примітка</th></tr></thead><tbody>${a.map(p=>`<tr><td>${esc(p.number)}</td><td>${esc(p.fullName)}<br><span class="print-muted">${esc(p.phone)}</span></td><td>${esc(p.city)}<br><span class="print-muted">${esc(p.branch)}</span></td><td>${esc(p.places)} місць<br>Факт ${esc(p.weight)}<br>Об’єм ${esc(p.volume)}</td><td>${p.ourPayment?"✓":""}</td><td>${esc(p.note)}</td></tr>`).join("")}</tbody></table>`;
+ // Виклик напряму з натискання користувача: без window.open та popup-блокування iOS.
+ window.print();
+}
 async function backup(){const photos={};for(const p of parcels){if(p.photoKey){const b=await photoGet(p.photoKey);if(b)photos[p.photoKey]=await photoData(b)}}const data={version:"5.1",exportDate:new Date().toISOString(),parcels,trips,clients,userCities,tripStatuses,photos};download(new Blob([JSON.stringify(data)],{type:"application/json"}),`Backup_${new Date().toISOString().slice(0,10)}.json`)}
 async function restore(file){try{const b=JSON.parse(await file.text());if(!Array.isArray(b.parcels)||!Array.isArray(b.trips))throw Error();if(!confirm("Поточні дані будуть замінені резервною копією. Продовжити?"))return;parcels=b.parcels.map(p=>({...p,id:p.id??`p_${Date.now()}_${Math.random()}`,trip:String(p.trip??""),number:String(p.number??"")}));trips=[...new Set([...b.trips.map(String),...parcels.map(p=>p.trip).filter(Boolean)])];clients=b.clients||{};userCities=b.userCities||[];tripStatuses=b.tripStatuses||{};for(const [key,data] of Object.entries(b.photos||{})){if(data)await photoPut(key,await dataBlob(data))}persist();renderAll();toast(`Відновлено посилок: ${parcels.length}`)}catch{alert("Не вдалося прочитати резервну копію.")}}
 function showModal(title,body){$("modalRoot").innerHTML=`<div class="modal-backdrop" id="backdrop"><div class="modal"><h2>${title}</h2>${body}<div class="modal-actions"><button id="modalClose">Закрити</button></div></div></div>`;$("modalClose").onclick=()=>$("modalRoot").innerHTML="";$("backdrop").onclick=e=>{if(e.target.id==="backdrop")$("modalRoot").innerHTML=""}}
