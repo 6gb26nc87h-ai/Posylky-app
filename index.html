@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
     <html lang="uk">
     <head>
     <meta charset="UTF-8">
@@ -153,7 +153,7 @@
     const $=id=>document.getElementById(id);
     const DB_NAME="parcelPhotosDB", STORE="photos";
     let db=null, parcels=load("parcels",[]), trips=load("trips",[]), clients=load("clients",{}), userCities=load("userCities",[]), tripStatuses=load("tripStatuses",{});
-    let editId=null, activeFilter="all", currentPhotoKey=null, pendingPhoto=null, activeTab="parcels", expanded=new Set();
+    let editId=null, activeFilter="all", currentPhotoKey=null, pendingPhoto=null, activeTab="parcels", expanded=new Set(), filledPhone="";
     const cityDefaults=["Київ","Харків","Одеса","Дніпро","Львів","Запоріжжя","Вінниця","Полтава","Чернігів","Черкаси","Хмельницький","Житомир","Суми","Рівне","Івано-Франківськ","Тернопіль","Луцьк","Ужгород","Кропивницький","Миколаїв"];
     const filters=[["all","Усі"],["our","Наша оплата"],["invoice","Рахунок"],["now","Без ваги"],["noprice","Без ціни"],["nophone","Без телефону"]];
     const fields=["phone","fullName","parcelNumber","city","branch","places","volume","weight","price","note"];
@@ -188,7 +188,7 @@
     function renderList(){const t=currentTrip();renderFilters();if(!t){$("parcelList").innerHTML=`<div class="empty">Поки немає рейсів.<br>Відкрийте меню та створіть перший рейс.</div>`;$("addBtn").hidden=true;return}$("addBtn").hidden=closed(t);const a=items().filter(matches);$("parcelList").innerHTML=a.length?a.map(parcelCard).join(""):`<div class="empty">Нічого не знайдено за цим фільтром.</div>`;document.querySelectorAll(".photo-thumb").forEach(async img=>{try{const b=await photoGet(img.dataset.photo);if(b)img.src=URL.createObjectURL(b)}catch{}})}
     function renderAll(){const sel=$("tripSelect"),old=sel.value;sel.innerHTML=trips.map(t=>`<option value="${esc(t)}">${closed(t)?"🔒 ":""}Рейс ${esc(t)}</option>`).join("");if(trips.includes(old))sel.value=old;else if(trips.length)sel.value=trips[trips.length-1];renderHeader();renderMetrics();renderList();$("closeTripBtn").innerHTML=closed(currentTrip())?'<span>🔓</span>Відкрити рейс':'<span>🔒</span>Закрити рейс';$("closeTripBtn").disabled=!currentTrip()}
     function showForm(show){$("parcelForm").hidden=!show;$("listArea").hidden=show;$("metrics").hidden=show;$("tripActions").hidden=show||!currentTrip();if(show)$("phone").focus()}
-    function clearForm(){fields.forEach(id=>$(id).value="");$("ourPayment").checked=false;$("invoice").checked=false;editId=null;currentPhotoKey=null;pendingPhoto=null;$("photoInput").value="";$("photoPreview").hidden=true;$("photoPreview").removeAttribute("src");$("photoLabel").textContent="Фото ще не додано";$("removePhotoBtn").hidden=true;$("deleteParcelBtn").hidden=true;$("formTitle").textContent="Нова посилка";$("saveBtn").textContent="Зберегти"}
+    function clearForm(){fields.forEach(id=>$(id).value="");filledPhone="";$("ourPayment").checked=false;$("invoice").checked=false;editId=null;currentPhotoKey=null;pendingPhoto=null;$("photoInput").value="";$("photoPreview").hidden=true;$("photoPreview").removeAttribute("src");$("photoLabel").textContent="Фото ще не додано";$("removePhotoBtn").hidden=true;$("deleteParcelBtn").hidden=true;$("formTitle").textContent="Нова посилка";$("saveBtn").textContent="Зберегти"}
     function nextNumber(){const nums=items().map(p=>parseInt(p.number)).filter(Number.isFinite);return nums.length?Math.max(...nums)+1:""}
     async function setPhotoPreview(blob){if(!blob){$("photoPreview").hidden=true;return}const url=URL.createObjectURL(blob);$("photoPreview").src=url;$("photoPreview").hidden=false;$("photoLabel").textContent="Фото додано";$("removePhotoBtn").hidden=false}
     async function compressImage(file){if(!file.type.startsWith("image/"))throw Error("Оберіть файл зображення");const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,1400/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext("2d").drawImage(img,0,0,c.width,c.height);return await new Promise(resolve=>c.toBlob(resolve,"image/jpeg",.78))}finally{URL.revokeObjectURL(url)}}
@@ -199,7 +199,7 @@
     if(old&&old.photoKey&&old.photoKey!==photoKey)await photoDelete(old.photoKey);if(old)parcels=parcels.map(p=>p.id===old.id?data:p);else parcels.push(data);
     if(data.phone)clients[data.phone]={fullName:data.fullName,city:data.city,branch:data.branch};if(data.city&&!cityDefaults.includes(data.city)&&!userCities.includes(data.city))userCities.push(data.city);
     persist();const next=!old&&/^\d+$/.test(number)?Number(number)+1:"";clearForm();renderAll();showForm(false);if(next){$("parcelNumber").value=next}toast(old?"Зміни збережено":"Посилку додано")}
-    function addParcel(){if(!currentTrip())return alert("Створіть рейс.");if(closed(currentTrip()))return alert("Рейс закритий.");clearForm();$("parcelNumber").value=nextNumber();showForm(true)}
+    function addParcel(){if(!currentTrip())return alert("Створіть рейс.");if(closed(currentTrip()))return alert("Рейс закритий.");clearForm();filterCities();$("parcelNumber").value=nextNumber();showForm(true)}
     function createTrip(){const name=prompt("Введіть назву або номер нового рейсу:");if(!name||!name.trim())return;const t=name.trim();if(trips.includes(t))return alert("Такий рейс вже існує.");trips.push(t);tripStatuses[t]="active";persist();renderAll();toast(`Створено рейс ${t}`)}
     function closeTrip(){const t=currentTrip();if(!t)return;if(closed(t)){tripStatuses[t]="active"}else{if(!confirm(`Закрити рейс ${t}? Редагування буде заблоковано.`))return;tripStatuses[t]="closed"}persist();renderAll()}
     function deleteTrip(){const t=currentTrip();if(!t)return;if(closed(t))return alert("Спочатку відкрийте рейс.");if(!confirm(`Видалити рейс ${t} разом з усіма посилками?`))return;const removed=parcels.filter(p=>p.trip===t);removed.forEach(p=>photoDelete(p.photoKey));parcels=parcels.filter(p=>p.trip!==t);trips=trips.filter(x=>x!==t);delete tripStatuses[t];persist();renderAll()}
@@ -225,12 +225,43 @@
     function customerHistory(phone){if(!phone)return toast("У посилки немає телефону.");const a=parcels.filter(p=>p.phone===phone);const body=`<div class="detail-line"><b>${esc(phone)}</b></div>${a.map(p=>`<div class="detail-line">Рейс ${esc(p.trip)} · № ${esc(p.number)} · ${esc(p.fullName)} · ${esc(p.city)} · ${esc(p.price)} €</div>`).join("")}`;showModal("Історія клієнта",body)}
     function showCustomers(){const keys=[...new Set(parcels.map(p=>p.phone).filter(Boolean))];const body=keys.length?keys.map(phone=>{const a=parcels.filter(p=>p.phone===phone);return `<div class="detail-line"><button class="small-btn" data-modal-customer="${esc(phone)}">${esc(a[0].fullName||phone)} · ${esc(phone)} · ${a.length} відправлень</button></div>`}).join(""):"Клієнтів поки немає.";showModal("Клієнти",body);document.querySelectorAll("[data-modal-customer]").forEach(b=>b.onclick=()=>customerHistory(b.dataset.modalCustomer))}
     function showSummary(){const stats=trips.map(t=>({t,...tripStats(t)}));const body=`<div class="summary-grid">${stats.map(s=>`<div class="summary-row"><small>Рейс ${esc(s.t)}</small><b>${s.count} пос.</b><div class="detail-line">${s.weight} кг · ${s.price} €</div><div class="detail-line">Наша оплата: ${s.our} €</div></div>`).join("")}</div>`;showModal("Підсумки по рейсах",body)}
+
+    function digits(value){
+     const d=String(value??"").replace(/\D/g,"");
+     return d.length>=9?d.slice(-9):"";
+    }
+    function filterCities(){
+     const q=$("city").value.trim().toLocaleLowerCase("uk");
+     const all=[...cityDefaults,...userCities,...Object.values(clients).map(c=>c.city),...parcels.map(p=>p.city)];
+     const unique=[...new Set(all.filter(Boolean))];
+     $("citiesList").innerHTML=unique
+      .filter(city=>city.toLocaleLowerCase("uk").includes(q))
+      .slice(0,80)
+      .map(city=>`<option value="${esc(city)}">`).join("");
+    }
+    function fillClient(){
+     const key=digits($("phone").value);
+     if(!key||editId||key===filledPhone)return;
+     const previous=[...parcels].reverse().find(p=>digits(p.phone)===key);
+     const saved=Object.entries(clients).find(([phone])=>digits(phone)===key)?.[1];
+     const data=previous||saved;
+     if(!data)return;
+     filledPhone=key;
+     if(data.fullName)$("fullName").value=data.fullName;
+     if(data.city)$("city").value=data.city;
+     if(data.branch)$("branch").value=data.branch;
+     filterCities();
+    }
+
     function toggleMenu(){ $("menu").hidden=!$("menu").hidden }
     $("menuBtn").onclick=toggleMenu;$("newTripBtn").onclick=()=>{toggleMenu();createTrip()};$("backupBtn").onclick=()=>{toggleMenu();backup()};$("restoreBtn").onclick=()=>{toggleMenu();$("restoreFile").click()};$("themeBtn").onclick=()=>{document.documentElement.classList.toggle("light");localStorage.setItem("theme",document.documentElement.classList.contains("light")?"light":"dark");toggleMenu()};$("driverBtn").onclick=()=>{toggleMenu();driverExport()};$("customersBtn").onclick=()=>{toggleMenu();showCustomers()};$("deleteTripBtn").onclick=()=>{toggleMenu();deleteTrip()};
     $("tripSelect").onchange=()=>{activeFilter="all";$("search").value="";renderAll()};$("closeTripBtn").onclick=closeTrip;$("excelBtn").onclick=exportExcel;$("printBtn").onclick=printTrip;$("shareBtn").onclick=()=>{const text=`Рейс ${currentTrip()}: ${tripStats(currentTrip()).count} посилок`;if(navigator.share)navigator.share({title:"Рейс",text}).catch(()=>{});else navigator.clipboard?.writeText(text).then(()=>toast("Підсумок скопійовано"))};
     $("addBtn").onclick=addParcel;$("saveBtn").onclick=saveParcel;$("cancelBtn").onclick=()=>{clearForm();showForm(false);renderAll()};$("deleteParcelBtn").onclick=async()=>{const p=parcels.find(x=>x.id===editId);if(!p||!confirm(`Видалити посилку ${p.number}?`))return;await photoDelete(p.photoKey);parcels=parcels.filter(x=>x.id!==editId);persist();clearForm();showForm(false);renderAll()};
     $("photoInput").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{pendingPhoto=await compressImage(f);await setPhotoPreview(pendingPhoto)}catch(err){alert(err.message||"Не вдалося обробити фото")}};
     $("removePhotoBtn").onclick=()=>{pendingPhoto=null;currentPhotoKey=null;$("photoPreview").hidden=true;$("photoLabel").textContent="Фото не додано";$("removePhotoBtn").hidden=true;$("photoInput").value=""};
+    ["input","change","blur"].forEach(ev=>$("phone").addEventListener(ev,fillClient));
+    $("city").addEventListener("input",filterCities);
+    $("city").addEventListener("focus",filterCities);
     $("search").oninput=renderList;$("filterReset").onclick=()=>{activeFilter="all";$("search").value="";renderList()};$("filters").onclick=e=>{const b=e.target.closest("[data-filter]");if(!b)return;activeFilter=b.dataset.filter;renderList()};
     $("parcelList").onclick=async e=>{const photo=e.target.closest("[data-photo],[data-view-photo]");if(photo){await viewPhoto(photo.dataset.photo||photo.dataset.viewPhoto);return}const edit=e.target.closest("[data-edit]");if(edit){const p=parcels.find(x=>String(x.id)===edit.dataset.edit);if(p)startEdit(p);return}const dup=e.target.closest("[data-duplicate]");if(dup){const p=parcels.find(x=>String(x.id)===dup.dataset.duplicate);if(p){await startEdit({...p,id:null,number:nextNumber(),photoKey:null});editId=null;if(p.photoKey){pendingPhoto=await photoGet(p.photoKey);if(pendingPhoto)await setPhotoPreview(pendingPhoto)}$("formTitle").textContent="Копія посилки";$("saveBtn").textContent="Зберегти копію"}return}const customer=e.target.closest("[data-customer]");if(customer){customerHistory(customer.dataset.customer);return}const head=e.target.closest("[data-expand]");if(head){const id=head.dataset.expand;expanded.has(id)?expanded.delete(id):expanded.add(id);renderList()}};
     $("restoreFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(f)await restore(f)};
