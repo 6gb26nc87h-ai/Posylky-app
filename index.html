@@ -5,52 +5,75 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Облік посилок PRO</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
+:root{color-scheme:light;--bg:#f2f2f7;--card:#fff;--text:#1c1c1e;--sub:#636366;--blue:#0066d6}
+:root.dark{color-scheme:dark;--bg:#000;--card:#1c1c1e;--text:#fff;--sub:#a1a1a6;--blue:#64aaff}
 *{box-sizing:border-box}
-body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;margin:0 auto;max-width:700px;padding:12px;background:#f2f4f7;color:#1c1c1e}
-h2{text-align:center;font-size:20px}
-input,select,button{font:inherit;font-size:16px;padding:11px;margin:4px 0;border-radius:12px;border:1px solid #ccc}
-input:not([type=checkbox]),select{width:100%;background:#fff;color:#1c1c1e}
-button{background:#0066d6;color:#fff;border:0;font-weight:600;cursor:pointer}
-.red{background:#d70015}.orange{background:#b25000}.green{background:#1d7a35}.gray{background:#636366}
+[hidden]{display:none!important}
+body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;margin:0 auto;max-width:700px;padding:12px 12px 90px;background:var(--bg);color:var(--text)}
+input,select,button,summary{font:inherit;font-size:16px;padding:11px;margin:4px 0;border-radius:12px;border:0}
+input:not([type=checkbox]),select{width:100%;background:var(--card);color:var(--text);border:1px solid #8886}
+button{background:#0066d6;color:#fff;font-weight:600}
+.red{background:#c40015}.gray{background:#636366}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .row>button{flex:1}
 label{display:flex;gap:6px;align-items:center;margin-right:14px}
-.trip{background:#fff;border-radius:16px;padding:10px;margin-top:14px}
-.head{width:100%;background:#d9ecff;color:#1c1c1e}
-.closed .head{background:#ffe0e0}
-.card{border-top:1px solid #ddd;padding:10px 0;line-height:1.5;overflow-wrap:anywhere}
-.card b{font-size:17px}
-.money{color:#555}
+.top{display:flex;gap:8px;align-items:flex-start}
+.top select{font-size:20px;font-weight:600}
+summary{list-style:none;background:var(--card);cursor:pointer}
+summary::-webkit-details-marker{display:none}
+#menu[open]{flex-basis:100%}
+.top{flex-wrap:wrap}
+.top>select{flex:1;width:auto!important}
+.sub{color:var(--sub);margin:4px 0 8px}
+.card{background:var(--card);border-radius:14px;padding:12px;margin-top:8px;display:flex;gap:12px;line-height:1.5;overflow-wrap:anywhere}
+.card>div{flex:1;min-width:0}
+.num{font-size:20px;font-weight:700;color:var(--blue)}
+.card a{color:var(--blue)}
+.tag{color:#248a3d;font-weight:600}
+.card button{align-self:flex-start;background:none;color:var(--blue);font-size:22px;padding:4px}
+.compact .card{padding:6px 10px;margin-top:4px;font-size:14px}
+.compact .extra{display:none}
 .msg{background:#fff3cd;color:#664d03;border-radius:10px;padding:10px;text-align:center}
-#printArea{display:none}
-@media print{
-  @page{size:A4 landscape;margin:8mm}
-  body{background:#fff;padding:0;max-width:none}
-  body>*:not(#printArea){display:none!important}
-  #printArea{display:block}
-  .sheet{break-after:page}
-  .sheet:last-child{break-after:auto}
-}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{background:var(--card);color:var(--text);padding:8px 12px;font-size:14px}
+.chips button[aria-pressed=true]{background:#0066d6;color:#fff}
+.item{background:var(--card);border-radius:12px;margin-top:6px;padding:0 12px;overflow-wrap:anywhere}
+.item summary{display:flex;gap:10px;padding:9px 0;margin:0;border-radius:0;line-height:1.4}
+.item summary>div{flex:1;min-width:0}
+.side{text-align:right;font-size:13px;white-space:nowrap}
+.small{font-size:13px;color:var(--sub)}
+.more{border-top:1px solid #8884;padding:8px 0;line-height:1.6}
+.more a{color:var(--blue)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid #8884;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;color:var(--blue);font-size:13px;margin:0;padding:8px 2px}
+.top>select{background:transparent!important;border:0!important;font-weight:700;padding-left:0}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
+.stats>div{background:var(--card);border-radius:12px;padding:8px 12px;font-size:13px;color:var(--sub)}
+.stats b{display:block;font-size:20px;color:var(--text)}
+.find{display:flex;gap:6px;margin-top:6px}
+.find input{flex:1;min-width:0}
+.find select{width:40%!important}
+.empty{display:block;width:100%;margin-top:24px;padding:16px}
 </style>
 </head>
 <body>
-<h2>Облік посилок PRO</h2>
-
-<div class="row">
-  <button class="gray" id="backupBtn">💾 Резервна копія</button>
-  <button class="gray" id="restoreBtn">♻️ Відновити</button>
+<div class="top">
+  <select id="tripSelect" aria-label="Рейс"></select>
+  <details id="menu"><summary aria-label="Меню">⋯</summary>
+    <input id="tripName" placeholder="Назва нового рейсу">
+    <div class="row"><button id="createBtn">Створити рейс</button></div>
+    <div class="row" id="tripActions"></div>
+    <div class="row"><button class="gray" id="backupBtn">💾 Копія</button><button class="gray" id="restoreBtn">♻️ Відновити</button></div>
+    <div class="row"><button class="gray" id="themeBtn">🌙 Темний фон</button></div>
+    <div class="row"><button class="red" id="deleteTripBtn">Видалити рейс</button></div>
+  </details>
 </div>
 <input type="file" id="restoreFile" accept=".json" hidden>
-
-<input id="tripName" placeholder="Назва нового рейсу">
-<div class="row"><button id="createBtn">Створити рейс</button></div>
-<select id="tripSelect" aria-label="Вибраний рейс"></select>
-<div class="row"><button class="red" id="deleteTripBtn">Видалити вибраний рейс</button></div>
+<div id="stats"></div>
 <div id="status"></div>
-
+<div id="form" hidden>
 <input id="phone" type="tel" placeholder="Телефон">
 <input id="fullName" placeholder="Прізвище та ім’я">
 <input id="parcelNumber" inputmode="numeric" placeholder="Номер посилки">
@@ -58,22 +81,32 @@ label{display:flex;gap:6px;align-items:center;margin-right:14px}
 <datalist id="citiesList"></datalist>
 <input id="branch" placeholder="Відділення Нової Пошти">
 <input id="places" type="number" inputmode="numeric" placeholder="Кількість місць">
-<input id="volume" placeholder="Об’ємна вага">
-<input id="weight" type="number" inputmode="decimal" placeholder="Фактична вага">
-<input id="price" type="number" inputmode="decimal" placeholder="Ціна">
+<input id="volume" placeholder="Об’ємна вага, кг">
+<input id="weight" type="text" inputmode="decimal" placeholder="Фактична вага, кг">
+<input id="price" type="text" inputmode="decimal" placeholder="Ціна">
 <div class="row">
   <label><input type="checkbox" id="ourPayment">Наша оплата</label>
   <label><input type="checkbox" id="invoice">Рахунок</label>
 </div>
 <input id="note" placeholder="Примітка">
 <div class="row">
-  <button id="saveBtn">Додати посилку</button>
-  <button class="gray" id="cancelBtn" hidden>Скасувати</button>
+  <button id="saveBtn">Зберегти і наступна</button>
+  <button class="gray" id="cancelBtn">Закрити</button>
+  <button class="red" id="delBtn" data-a="del" hidden>Видалити посилку</button>
+</div>
 </div>
 
-<input id="search" type="search" placeholder="🔍 Пошук: ім’я, телефон, номер">
+<div class="find" id="find">
+  <input id="search" type="search" placeholder="Пошук">
+  <select id="filter" aria-label="Фільтр"><option value="all">Усі</option><option value="our">Наша оплата</option><option value="inv">Рахунок</option><option value="now">Без ваги</option></select>
+</div>
 <div id="list"></div>
-<div id="printArea"></div>
+<nav>
+  <button id="listBtn">📋<br>Посилки</button>
+  <button id="tripsBtn">🚚<br>Рейси</button>
+  <button id="addBtn">➕<br>Додати</button>
+  <button id="printBtn">🖨<br>Друк</button>
+</nav>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -81,11 +114,11 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; 
 let parcels = load("parcels", []), trips = load("trips", []), clients = load("clients", {}),
     userCities = load("userCities", []), tripStatuses = load("tripStatuses", {});
 let editId = null;
-const openTrips = new Set();
 const cities = ["Київ","Харків","Одеса","Дніпро","Львів","Запоріжжя","Вінниця","Полтава","Чернігів","Черкаси","Хмельницький","Житомир","Суми","Рівне","Івано-Франківськ","Тернопіль","Луцьк","Ужгород","Кропивницький","Миколаїв"];
 const fields = ["phone","fullName","parcelNumber","city","branch","places","volume","weight","price","note"];
 
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = x => Number(String(x).replace(",", ".")) || 0;
 const round = n => Math.round(n * 100) / 100;
 const isClosed = t => tripStatuses[t] === "closed";
 const tripItems = t => parcels.filter(p => p.trip === t)
@@ -100,77 +133,92 @@ function save() {
 
 function render(selected) {
   const sel = $("tripSelect"), current = selected || sel.value;
-  sel.innerHTML = trips.map(t => `<option value="${esc(t)}">${isClosed(t) ? "🔒 " : ""}${esc(t)}</option>`).join("");
+  sel.innerHTML = trips.map(t => `<option value="${esc(t)}">${isClosed(t) ? "🔒 " : ""}Рейс ${esc(t)}</option>`).join("");
   if (trips.includes(current)) sel.value = current;
-  $("citiesList").innerHTML = [...new Set([...cities, ...userCities])].map(c => `<option value="${esc(c)}">`).join("");
-  updateStatus();
+  filterCities();
   renderList();
 }
 
-function updateStatus() {
-  const t = $("tripSelect").value;
-  $("status").innerHTML = !editId && isClosed(t) ? `<div class="msg">🔒 Рейс закритий</div>` : "";
+function filterCities() {
+  const q = $("city").value.trim().toLowerCase();
+  const all = [...cities, ...userCities, ...Object.values(clients).map(c => c.city), ...parcels.map(p => p.city)];
+  $("citiesList").innerHTML = [...new Set(all.filter(Boolean))]
+    .filter(c => c.toLowerCase().includes(q))
+    .map(c => `<option value="${esc(c)}">`).join("");
+}
+
+function nextNumber() {
+  const nums = tripItems($("tripSelect").value).map(p => parseInt(p.number)).filter(n => !isNaN(n));
+  return nums.length ? Math.max(...nums) + 1 : "";
+}
+
+function showForm(on) {
+  on = on && (editId !== null || (trips.length > 0 && !isClosed($("tripSelect").value)));
+  $("form").hidden = !on;
+  ["find","list"].forEach(id => $(id).hidden = on || !trips.length);
+}
+
+let filter = "all";
+const filters = {all: () => true, our: p => p.ourPayment, inv: p => p.invoice, now: p => !p.weight};
+const opened = new Set();
+
+function card(p, searching) {
+  return `<details class="item" data-id="${esc(p.id)}" ${opened.has(String(p.id)) ? "open" : ""}><summary>
+    <span class="num">${esc(p.number)}</span>
+    <div><b>${esc(p.fullName)}</b><div class="small">${esc(p.city)}, ${esc(p.branch)}${searching ? ` · рейс ${esc(p.trip)}` : ""}</div></div>
+    <div class="side">факт ${esc(p.weight)}<br>об’єм ${p.volume ? esc(p.volume) : "—"}${p.ourPayment ? '<br><span class="tag">✓ наша</span>' : ""}</div>
+  </summary><div class="more">
+    <a href="tel:${esc(p.phone)}">${esc(p.phone)}</a><br>
+    Місць: ${esc(p.places)} · ${esc(p.price)} €${p.invoice ? " · рахунок" : ""}${p.note ? `<br>📝 ${esc(p.note)}` : ""}
+    ${isClosed(p.trip) ? "" : `<div class="row"><button data-a="edit" data-id="${esc(p.id)}">✎ Змінити</button></div>`}
+  </div></details>`;
 }
 
 function renderList() {
-  const q = $("search").value.trim().toLowerCase();
-  $("list").innerHTML = trips.map(t => {
-    const all = tripItems(t);
-    const items = q ? all.filter(p => [p.fullName, p.phone, p.number].join(" ").toLowerCase().includes(q)) : all;
-    if (q && !items.length) return "";
-    const sum = k => round(all.reduce((s, p) => s + (Number(p[k]) || 0), 0));
-    const open = q || openTrips.has(t);
-    const btn = (action, text, color = "") => `<button class="${color}" data-a="${action}" data-t="${esc(t)}">${text}</button>`;
-    return `<div class="trip ${isClosed(t) ? "closed" : ""}">
-      <button class="head" data-a="toggle" data-t="${esc(t)}">${isClosed(t) ? "🔒" : "🚚"} ${esc(t)}<br>
-        💰 ${sum("price")} € · ⚖️ ${sum("weight")} кг · 📦 ${sum("places")}</button>
-      ${open ? `
-      <div class="row">
-        ${isClosed(t) ? btn("open", "🔓 Відкрити", "green") : btn("close", "🔒 Закрити", "orange")}
-        ${btn("excel", "Excel", "green")}
-      </div>
-      <div class="row">${btn("png", "📷 PNG")}${btn("print", "🖨 Друк / PDF")}</div>
-      ${items.map(p => `<div class="card">
-        <b>№ ${esc(p.number)} · ${esc(p.fullName)}</b><br>
-        <a href="tel:${esc(p.phone)}">${esc(p.phone)}</a><br>
-        ${esc(p.city)}, ${esc(p.branch)}<br>
-        ${esc(p.places)} м · ${esc(p.weight)} кг · ${esc(p.volume)}<br>
-        <span class="money">${esc(p.price)} € ${p.ourPayment ? "· наша оплата" : ""} ${p.invoice ? "· рахунок" : ""}</span>
-        ${p.note ? `<br>📝 ${esc(p.note)}` : ""}
-        ${isClosed(t) ? "" : `<div class="row">
-          <button class="orange" data-a="edit" data-id="${esc(p.id)}">✎ Змінити</button>
-          <button class="red" data-a="del" data-id="${esc(p.id)}">Видалити</button>
-        </div>`}
-      </div>`).join("")}` : ""}
-    </div>`;
-  }).join("");
+  const t = $("tripSelect").value, q = $("search").value.trim().toLowerCase();
+  const all = tripItems(t);
+  const items = (q ? parcels.filter(p => [p.fullName, p.phone, p.number].join(" ").toLowerCase().includes(q)) : all).filter(filters[filter]);
+  const sum = k => round(all.reduce((a, p) => a + (Number(p[k]) || 0), 0));
+  const btn = (a, text) => `<button data-a="${a}" data-t="${esc(t)}">${text}</button>`;
+  $("tripActions").innerHTML = t ? (isClosed(t) ? btn("open", "🔓 Відкрити") : btn("close", "🔒 Закрити")) + btn("excel", "Excel") + btn("print", "🖨 Друк / PNG") : "";
+  const ours = round(all.filter(p => p.ourPayment).reduce((a, p) => a + p.price, 0));
+  $("stats").innerHTML = t ? `<div class="stats">${[["Посилок · місць", `${all.length} · ${sum("places")}`], ["Фактична вага", `${sum("weight")} кг`], ["Сума", `${sum("price")} €`], ["Наша оплата", `${ours} €`]]
+    .map(([label, n]) => `<div>${label}<b>${n}</b></div>`).join("")}</div>` : "";
+  $("status").innerHTML = !t ? `<button class="empty" data-a="first">+ Створити перший рейс</button>` :
+    isClosed(t) ? `<div class="msg">🔒 Рейс закритий</div>` : "";
+  $("list").innerHTML = items.map(p => card(p, q)).join("");
+  showForm(!$("form").hidden);
 }
 
 function resetForm(keepNumber) {
   fields.forEach(f => { if (!(keepNumber && f === "parcelNumber")) $(f).value = ""; });
   $("ourPayment").checked = $("invoice").checked = false;
   editId = null;
-  $("saveBtn").textContent = "Додати посилку";
-  $("cancelBtn").hidden = true;
-  updateStatus();
+  filledPhone = "";
+  $("saveBtn").textContent = "Зберегти і наступна";
+  $("delBtn").hidden = true;
 }
 
 function saveParcel() {
   const old = parcels.find(p => p.id === editId);
   const trip = old ? old.trip : $("tripSelect").value;
   if (!trip) return alert("Створіть рейс!");
+  for (const f of ["weight", "price"]) {
+    const x = $(f).value.trim().replace(",", ".");
+    if (x && isNaN(Number(x))) return alert(`Перевірте поле «${$(f).placeholder}»: потрібне число.`);
+  }
   if (isClosed(trip)) return alert("Рейс закритий 🔒");
   const v = id => $(id).value.trim();
   if (!v("fullName") && !v("phone")) return alert("Введіть ім’я або телефон.");
   const number = v("parcelNumber");
-  if (number && parcels.some(p => p.trip === trip && p.number === number && p.id !== editId)
+  if (number && parcels.some(p => p.trip === trip && String(p.number) === number && p.id !== editId)
       && !confirm(`Номер ${number} вже є в цьому рейсі. Зберегти?`)) return;
 
   const data = {
     id: old ? old.id : Date.now(), trip, number,
     fullName: v("fullName"), phone: v("phone"), city: v("city"), branch: v("branch"),
     places: Number(v("places")) || 0, volume: v("volume"),
-    weight: Number(v("weight")) || 0, price: Number(v("price")) || 0,
+    weight: num(v("weight")), price: num(v("price")),
     ourPayment: $("ourPayment").checked, invoice: $("invoice").checked, note: v("note")
   };
   if (data.phone) clients[data.phone] = {fullName: data.fullName, city: data.city, branch: data.branch};
@@ -178,10 +226,10 @@ function saveParcel() {
   if (old) parcels = parcels.map(p => p.id === old.id ? data : p);
   else parcels.push(data);
 
-  openTrips.add(trip);
   const next = !old && /^\d+$/.test(number);
   resetForm(next);
   if (next) $("parcelNumber").value = Number(number) + 1;
+  if (old) showForm(false);
   save();
   render();
 }
@@ -192,26 +240,27 @@ function edit(p) {
   $("ourPayment").checked = p.ourPayment;
   $("invoice").checked = p.invoice;
   $("saveBtn").textContent = `Зберегти зміни (рейс ${p.trip})`;
-  $("cancelBtn").hidden = false;
-  updateStatus();
+  $("delBtn").hidden = false;
+  $("delBtn").dataset.id = p.id;
+  showForm(true);
   $("phone").scrollIntoView({behavior: "smooth"});
 }
 
 /* Аркуші для PNG і друку: без ціни та рахунку */
 function sheets(trip) {
-  const items = tripItems(trip), size = 12, total = Math.ceil(items.length / size);
-  const td = "border:1px solid #000;padding:6px;vertical-align:top;text-align:left;overflow-wrap:anywhere;";
+  const items = tripItems(trip), size = 20, total = Math.ceil(items.length / size);
+  const td = "border:1px solid #000;padding:4px 5px;vertical-align:top;text-align:left;overflow-wrap:anywhere;";
   return Array.from({length: total}, (_, i) => `
   <div class="sheet" style="font-family:Arial,sans-serif;color:#000;background:#fff">
     <h2 style="margin:0 0 10px">Рейс ${esc(trip)} (${i + 1}/${total})</h2>
-    <table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:18px;line-height:1.25">
+    <table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:18px;line-height:1.2">
       <tr>${[["№",8],["Отримувач",28],["Куди",28],["Вантаж",15],["Оплата",9],["Примітка",12]]
         .map(([n, w]) => `<th style="${td}width:${w}%">${n}</th>`).join("")}</tr>
       ${items.slice(i * size, (i + 1) * size).map(p => `<tr>
         <td style="${td}"><b>${esc(p.number)}</b></td>
         <td style="${td}"><b>${esc(p.fullName)}</b><br>${esc(p.phone)}</td>
         <td style="${td}"><b>${esc(p.city)}</b><br>${esc(p.branch)}</td>
-        <td style="${td}">${esc(p.places)} м, ${esc(p.weight)} кг<br>${esc(p.volume)}</td>
+        <td style="${td}">${esc(p.places)} м<br>факт ${esc(p.weight)}<br>об’єм ${esc(p.volume)}</td>
         <td style="${td}text-align:center">${p.ourPayment ? "✓" : ""}</td>
         <td style="${td}">${esc(p.note)}</td>
       </tr>`).join("")}
@@ -231,36 +280,50 @@ function download(blob, name) {
 
 const safeName = t => t.replace(/[\\\/?*\[\]:"<>|]/g, "-");
 
-async function savePng(trip) {
-  const pages = sheets(trip);
-  if (!pages.length) return alert("У цьому рейсі немає посилок.");
+async function makeImages(trip) {
   const box = document.createElement("div");
   box.style.cssText = "position:fixed;left:-9999px;top:0;width:1120px;background:#fff";
   document.body.appendChild(box);
   try {
     const blobs = [];
-    for (const page of pages) {
+    for (const page of sheets(trip)) {
       box.innerHTML = `<div style="padding:16px">${page}</div>`;
       const canvas = await html2canvas(box, {scale: 2, backgroundColor: "#fff"});
       blobs.push(await new Promise(done => canvas.toBlob(done, "image/png")));
     }
-    const name = `Рейс_${safeName(trip)}`;
-    if (blobs.length === 1) return download(blobs[0], name + ".png");
-    const zip = new JSZip();
-    blobs.forEach((b, i) => zip.file(`${name}_${i + 1}.png`, b));
-    download(await zip.generateAsync({type: "blob"}), name + ".zip");
-  } catch {
-    alert("Не вдалося створити PNG. Перевірте інтернет і спробуйте ще раз.");
+    return blobs;
   } finally {
     box.remove();
   }
 }
 
-function printTrip(trip) {
+/* iPhone відкриває меню «Поділитися» лише після натискання, тому спершу готуємо файли, потім показуємо кнопку */
+async function shareSheets(trip) {
   if (!tripItems(trip).length) return alert("У цьому рейсі немає посилок.");
-  if (navigator.standalone) return alert("Для друку відкрийте сайт у Safari або збережіть PNG.");
-  $("printArea").innerHTML = sheets(trip).join("");
-  window.print();
+  $("shareBox")?.remove();
+  const bar = document.createElement("div");
+  bar.id = "shareBox";
+  bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:90px;z-index:10;background:var(--card);padding:10px;border-radius:16px;box-shadow:0 4px 20px #0008";
+  bar.innerHTML = `<button style="width:100%" disabled>Готую аркуші…</button><button class="gray" style="width:100%">Закрити</button>`;
+  document.body.appendChild(bar);
+  const [go, close] = bar.querySelectorAll("button");
+  close.onclick = () => bar.remove();
+  try {
+    const name = `Рейс_${safeName(trip)}`;
+    const blobs = await makeImages(trip);
+    const files = blobs.map((b, i) => new File([b], `${name}_${i + 1}.png`, {type: "image/png"}));
+    go.disabled = false;
+    if (navigator.canShare && navigator.canShare({files})) {
+      go.textContent = `🖨 Друкувати / надіслати (${files.length} арк.)`;
+      go.onclick = () => navigator.share({files}).then(() => bar.remove()).catch(() => {});
+    } else {
+      go.textContent = "Завантажити PNG";
+      go.onclick = () => files.forEach(f => download(f, f.name));
+    }
+  } catch {
+    bar.remove();
+    alert("Не вдалося підготувати аркуші. Перевірте інтернет.");
+  }
 }
 
 function exportExcel(trip) {
@@ -277,12 +340,13 @@ function exportExcel(trip) {
   XLSX.writeFile(wb, `Рейс_${safeName(trip)}.xlsx`);
 }
 
-$("list").addEventListener("click", e => {
+document.addEventListener("click", e => {
   const b = e.target.closest("[data-a]");
   if (!b) return;
+  if (b.dataset.a === "first") { $("menu").open = true; $("tripName").focus(); return; }
+  $("menu").open = false;
   const {a, t, id} = b.dataset;
   const p = parcels.find(x => String(x.id) === id);
-  if (a === "toggle") openTrips.has(t) ? openTrips.delete(t) : openTrips.add(t);
   if (a === "close") {
     if (!confirm("Закрити рейс? Зміни будуть заблоковані.")) return;
     tripStatuses[t] = "closed";
@@ -290,13 +354,13 @@ $("list").addEventListener("click", e => {
   }
   if (a === "open") tripStatuses[t] = "active";
   if (a === "excel") return exportExcel(t);
-  if (a === "png") return savePng(t);
-  if (a === "print") return printTrip(t);
+  if (a === "print") return shareSheets(t);
   if (a === "edit") return edit(p);
   if (a === "del") {
     if (!confirm(`Видалити посилку ${p.number} ${p.fullName}?`)) return;
     if (editId === p.id) resetForm();
     parcels = parcels.filter(x => x !== p);
+    showForm(false);
   }
   save();
   render();
@@ -307,9 +371,10 @@ $("createBtn").onclick = () => {
   if (!name) return;
   if (trips.includes(name)) return alert("Такий рейс вже існує!");
   trips.push(name);
+  $("menu").open = false;
+  resetForm();
   tripStatuses[name] = "active";
   $("tripName").value = "";
-  openTrips.add(name);
   save();
   render(name);
 };
@@ -340,8 +405,8 @@ $("restoreFile").onchange = async e => {
   try {
     const b = JSON.parse(await file.text());
     if (!Array.isArray(b.parcels)) throw new Error();
-    parcels = b.parcels;
-    trips = [...new Set([...(b.trips || []), ...parcels.map(p => p.trip).filter(Boolean)])];
+    parcels = b.parcels.map(p => ({...p, trip: String(p.trip ?? ""), number: String(p.number ?? "")}));
+    trips = [...new Set([...(b.trips || []).map(String), ...parcels.map(p => p.trip).filter(Boolean)])];
     clients = b.clients || {};
     userCities = b.userCities || userCities;
     tripStatuses = b.tripStatuses || tripStatuses;
@@ -354,10 +419,20 @@ $("restoreFile").onchange = async e => {
   }
 };
 
-$("phone").addEventListener("blur", () => {
-  const c = clients[$("phone").value.trim()];
-  if (c && !editId) ["fullName","city","branch"].forEach(f => { if (!$(f).value) $(f).value = c[f] || ""; });
-});
+/* ім’я, місто та відділення за номером телефону */
+let filledPhone = "";
+const digits = v => { const d = String(v ?? "").replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : ""; };
+function fillClient() {
+  const key = digits($("phone").value);
+  if (!key || editId || key === filledPhone) return;
+  const data = [...parcels].reverse().find(p => digits(p.phone) === key)
+    || Object.entries(clients).find(([phone]) => digits(phone) === key)?.[1];
+  if (!data) return;
+  filledPhone = key;
+  ["fullName","city","branch"].forEach(f => $(f).value = data[f] || "");
+}
+["input","change","blur"].forEach(ev => $("phone").addEventListener(ev, fillClient));
+$("city").addEventListener("input", filterCities);
 
 fields.forEach((id, i) => $(id).addEventListener("keydown", e => {
   if (e.key !== "Enter") return;
@@ -366,9 +441,31 @@ fields.forEach((id, i) => $(id).addEventListener("keydown", e => {
 }));
 
 $("saveBtn").onclick = saveParcel;
-$("cancelBtn").onclick = () => resetForm();
-$("tripSelect").onchange = updateStatus;
+$("cancelBtn").onclick = () => { resetForm(); showForm(false); };
+$("addBtn").onclick = () => { if (!$("tripSelect").value) return alert("Створіть рейс!"); if (isClosed($("tripSelect").value)) return alert("Рейс закритий 🔒"); resetForm(); showForm(true); $("parcelNumber").value = nextNumber(); $("phone").focus(); };
+$("tripSelect").onchange = () => { resetForm(); showForm(false); renderList(); };
 $("search").oninput = renderList;
+$("filter").onchange = e => { filter = e.target.value; renderList(); };
+$("list").addEventListener("toggle", e => {
+  const id = e.target.dataset.id;
+  if (id) e.target.open ? opened.add(id) : opened.delete(id);
+}, true);
+$("listBtn").onclick = () => { resetForm(); showForm(false); $("menu").open = false; scrollTo(0, 0); };
+$("tripsBtn").onclick = () => { resetForm(); showForm(false); $("menu").open = true; scrollTo(0, 0); };
+$("printBtn").onclick = () => { const t = $("tripSelect").value; t ? shareSheets(t) : alert("Створіть рейс!"); };
+
+function setTheme(dark) {
+  document.documentElement.classList.toggle("dark", dark);
+  $("themeBtn").textContent = dark ? "☀️ Світлий фон" : "🌙 Темний фон";
+}
+let theme = null;
+try { theme = localStorage.getItem("theme"); } catch {}
+setTheme(theme ? theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+$("themeBtn").onclick = () => {
+  const dark = !document.documentElement.classList.contains("dark");
+  setTheme(dark);
+  try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch {}
+};
 
 render();
 </script>
