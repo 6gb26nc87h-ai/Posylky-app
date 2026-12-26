@@ -232,8 +232,8 @@ function exportExcel(){
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,safeName(currentTrip()).slice(0,31));
   XLSX.writeFile(wb,`Рейс_${safeName(currentTrip())}.xlsx`);
  }else{
-  const csv=[Object.keys(a[0]),...a.map(o=>Object.values(o))].map(row=>row.map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(";")).join("\\n");
-  download(new Blob(["\\ufeff"+csv],{type:"text/csv;charset=utf-8"}),`Рейс_${safeName(currentTrip())}.csv`);
+  const csv=[Object.keys(a[0]),...a.map(o=>Object.values(o))].map(row=>row.map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(";")).join("\n");
+  download(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),`Рейс_${safeName(currentTrip())}.csv`);
  }
 }
 function driverExport(){const a=items().map(p=>({number:p.number,name:p.fullName,city:p.city,branch:p.branch,phone:p.phone,places:p.places,note:p.note}));if(!a.length)return alert("У рейсі немає посилок.");const rows=[["№","Отримувач","Місто","Відділення","Телефон","Місць","Примітка"],...a.map(p=>[p.number,p.name,p.city,p.branch,p.phone,p.places,p.note])];const csv=rows.map(r=>r.map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(";")).join("\n");download(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),`Водій_Рейс_${safeName(currentTrip())}.csv`)}
@@ -297,6 +297,86 @@ document.querySelectorAll(".bottom-nav button").forEach(b=>b.onclick=()=>{docume
 $("menu").hidden=true;
 try{if(localStorage.getItem("theme")==="light")document.documentElement.classList.add("light")}catch{}
 (async()=>{try{await openDB()}catch{toast("Сховище фото недоступне в цьому браузері.")}renderAll()})();
+</script>
+<script>
+/* ===== Виправлення до версії 5.1 ===== */
+function drawSheets(trip) {
+  const list = items(trip), per = 20, total = Math.ceil(list.length / per);
+  const cols = [["№",90],["Отримувач",340],["Куди",330],["Вантаж",180],["Опл.",60],["Примітка",190]];
+  return Array.from({length: total}, (_, page) => {
+    const c = document.createElement("canvas"); c.width = 1240; c.height = 1754;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, 1240, 1754);
+    g.fillStyle = g.strokeStyle = "#000"; g.textBaseline = "top";
+    g.font = "bold 32px Arial";
+    g.fillText(`Рейс ${trip} · аркуш ${page + 1} з ${total} · посилок ${list.length}`, 25, 30);
+    const cell = (parts, x, y, w, h) => {
+      g.strokeRect(x, y, w, h);
+      let size = 22, lines;
+      for (;;) {
+        lines = [];
+        parts.forEach((part, i) => {
+          g.font = `${i ? "" : "bold "}${size}px Arial`;
+          let line = "";
+          for (const ch of String(part ?? "").split(/(\s+)/)) {
+            for (const piece of g.measureText(ch).width > w - 12 ? [...ch] : [ch]) {
+              if (line && g.measureText(line + piece).width > w - 12) { lines.push([line.trim(), g.font]); line = ""; }
+              line += piece;
+            }
+          }
+          if (line.trim()) lines.push([line.trim(), g.font]);
+        });
+        if (lines.length * size * 1.15 <= h - 8 || size <= 12) break;
+        size--;
+      }
+      lines.slice(0, Math.floor((h - 8) / (size * 1.15))).forEach(([t, f], i) => { g.font = f; g.fillText(t, x + 6, y + 6 + i * size * 1.15); });
+    };
+    let x = 25;
+    cols.forEach(([name, w]) => { cell([name], x, 85, w, 40); x += w; });
+    list.slice(page * per, (page + 1) * per).forEach((p, row) => {
+      const data = [[p.number], [p.fullName, p.phone], [p.city, p.branch],
+        [`${p.places || 0} міс.`, `факт ${p.weight || "—"}`, `об’єм ${p.volume || "—"}`],
+        [p.ourPayment ? "✓" : ""], ["", p.note]];
+      let x = 25;
+      cols.forEach(([, w], i) => { cell(data[i], x, 125 + row * 80, w, 80); x += w; });
+    });
+    return c;
+  });
+}
+
+async function printSheets() {
+  const trip = currentTrip();
+  if (!items(trip).length) return alert("У рейсі немає посилок.");
+  const files = [];
+  for (const [i, c] of drawSheets(trip).entries()) {
+    const blob = await new Promise(done => c.toBlob(done, "image/png"));
+    files.push(new File([blob], `Рейс_${safeName(trip)}_${i + 1}.png`, {type: "image/png"}));
+  }
+  showModal("Аркуші готові", `<button class="primary-wide" id="sendSheets">🖨️ Друкувати / надіслати (${files.length})</button>`);
+  $("sendSheets").onclick = () => {
+    if (navigator.canShare && navigator.canShare({files})) navigator.share({files}).catch(() => {});
+    else files.forEach(f => download(f, f.name));
+  };
+}
+$("printBtn").onclick = printSheets;
+
+/* закритий рейс: не можна редагувати, дублювати чи видаляти */
+const listClick = $("parcelList").onclick;
+$("parcelList").onclick = e => {
+  if (closed(currentTrip()) && e.target.closest("[data-edit],[data-duplicate]")) return alert("Рейс закритий.");
+  return listClick(e);
+};
+/* у копії посилки кнопка «Видалити» не потрібна */
+$("parcelList").addEventListener("click", e => {
+  if (e.target.closest("[data-duplicate]")) setTimeout(() => $("deleteParcelBtn").hidden = true, 300);
+});
+
+/* після нової посилки одразу відкривається наступна */
+$("saveBtn").onclick = async () => {
+  const before = parcels.length;
+  await saveParcel();
+  if (parcels.length > before) addParcel();
+};
 </script>
 </body>
 </html>
