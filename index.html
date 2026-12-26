@@ -378,5 +378,220 @@ $("saveBtn").onclick = async () => {
   if (parcels.length > before) addParcel();
 };
 </script>
+<script>
+/* ===== Нова Пошта: ключ та довідник міст і відділень ===== */
+(() => {
+  const getKey = () => localStorage.getItem("npKey") || "";
+  const button = document.createElement("button");
+  button.textContent = "🔑 Ключ Нової Пошти";
+  button.onclick = () => {
+    $("menu").hidden = true;
+    const value = prompt("Вставте ключ API (порожньо — прибрати):", getKey());
+    if (value === null) return;
+    localStorage.setItem("npKey", value.trim());
+    useLists();
+    toast(value.trim() ? "Ключ збережено на цьому телефоні" : "Ключ прибрано");
+  };
+  $("menu").insertBefore(button, $("deleteTripBtn"));
+
+  const cityList = document.createElement("datalist"), branchList = document.createElement("datalist");
+  cityList.id = "npCities"; branchList.id = "npBranches";
+  document.body.append(cityList, branchList);
+  function useLists() {
+    $("city").setAttribute("list", getKey() ? "npCities" : "citiesList");
+    if (getKey()) $("branch").setAttribute("list", "npBranches"); else $("branch").removeAttribute("list");
+  }
+
+  let warned = false;
+  async function ask(calledMethod, methodProperties) {
+    const r = await fetch("https://api.novaposhta.ua/v2.0/json/", {
+      method: "POST",
+      body: JSON.stringify({apiKey: getKey(), modelName: "Address", calledMethod, methodProperties})
+    });
+    const j = await r.json();
+    if (!j.success) throw new Error((j.errors || []).join(", "));
+    return j.data;
+  }
+
+  function suggest(input, list, method, params, toOption) {
+    let timer, last = 0;
+    const run = () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        const props = getKey() && params();
+        if (!props) return;
+        const id = ++last;
+        try {
+          const data = await ask(method, props);
+          if (id === last) list.innerHTML = data.map(toOption).join("");
+        } catch (e) {
+          if (!warned) { warned = true; toast("Нова Пошта: " + (e.message || "немає зв’язку")); }
+        }
+      }, 350);
+    };
+    input.addEventListener("input", run);
+    input.addEventListener("focus", run);
+  }
+
+  suggest($("city"), cityList, "getCities",
+    () => $("city").value.trim().length >= 2 && {FindByString: $("city").value.trim(), Limit: "20"},
+    c => `<option value="${esc(c.Description)}">${esc(c.AreaDescription || "")}</option>`);
+  suggest($("branch"), branchList, "getWarehouses",
+    () => $("city").value.trim() && {CityName: $("city").value.trim(), FindByString: $("branch").value.trim(), Limit: "40"},
+    w => `<option value="${esc(w.Number)}">${esc(w.Description)}</option>`);
+  useLists();
+})();
+</script>
+<script>
+/* ===== Нова Пошта: створення ТТН (відправлення: Чернівці, відділення 1) ===== */
+(() => {
+  const FROM_CITY = "Чернівці", FROM_WH = "1", COST = 5000, ABOUT = "Особисті речі";
+  async function np(modelName, calledMethod, methodProperties) {
+    const apiKey = localStorage.getItem("npKey");
+    if (!apiKey) throw new Error("Спочатку введіть ключ: ••• → Ключ Нової Пошти");
+    const r = await fetch("https://api.novaposhta.ua/v2.0/json/", {method: "POST", body: JSON.stringify({apiKey, modelName, calledMethod, methodProperties})});
+    const j = await r.json();
+    if (!j.success) throw new Error([...(j.errors || []), ...(j.warnings || [])].join("; ") || "Помилка Нової Пошти");
+    return j.data;
+  }
+  const phone380 = v => { const d = digits(v); return d ? "380" + d : ""; };
+  async function cities(name) { return np("Address", "getCities", {FindByString: name, Limit: "20"}); }
+  async function warehouse(cityRef, number) {
+    const list = await np("Address", "getWarehouses", {CityRef: cityRef, FindByString: number, Limit: "100"});
+    const w = list.find(x => String(x.Number) === number);
+    if (!w) throw new Error(`Відділення №${number} не знайдено`);
+    return w;
+  }
+  const num = id => Number($(id).value.replace(",", "."));
+  const field = (id, label, value) => `<div class="detail-line">${label}<input class="field" id="${id}" value="${esc(value)}"></div>`;
+
+  async function openTtn(p) {
+    if (p.ttn) return showModal("ТТН уже створена", `<div class="detail-line"><b>${esc(p.ttn)}</b></div>`);
+    const [last = "", ...rest] = String(p.fullName || "").trim().split(/\s+/);
+    const vols = String(p.volume || "").split(/[,+ ]+/).map(Number).filter(x => x > 0);
+    showModal(`ТТН для № ${esc(p.number)}`,
+      field("tLast", "Прізвище", last) + field("tFirst", "Ім’я", rest.join(" ")) + field("tPhone", "Телефон", p.phone) +
+      field("tCity", "Місто", p.city) + `<div class="detail-line">Доставка<select id="tType"><option value="wh">На відділення</option><option value="door" ${/адрес|вул/i.test(p.branch) ? "selected" : ""}>Адресна</option></select></div><div id="tWhBox">` + field("tWh", "Номер відділення", p.branch) + `</div><div id="tDoorBox">` + field("tStreet", "Вулиця (тільки назва)", String(p.branch || "").replace(/адрес(на)?|вул(иця)?\.?/gi, "").replace(/\d.*$/, "").trim()) + field("tHouse", "Будинок", "") + field("tFlat", "Квартира (необов’язково)", "") + `</div>` + field("tSeats", "Місць", p.places || 1) + `<div id="tRows"></div>` +
+field("tCost", "Оголошена вартість, грн", COST) +
+      field("tAbout", "Опис", ABOUT) +
+      `<div class="detail-line">Платить<select id="tPayer"><option value="Recipient">Отримувач</option><option value="Sender" ${p.ourPayment ? "selected" : ""}>Ми (наша оплата)</option></select></div>
+       <button class="primary-wide" id="tCheck">Перевірити</button><div id="tOut"></div>`);
+    const out = $("tOut");
+    const kind = () => { const door = $("tType").value === "door"; $("tWhBox").hidden = door; $("tDoorBox").hidden = !door; };
+    $("tType").addEventListener("change", kind); kind();
+    let packs = [];
+    const total = Number($("tSeats").value) || 1;
+    function rows() {
+      const count = Math.min(Math.max(parseInt($("tSeats").value) || 0, 0), 30);
+      const old = [...document.querySelectorAll(".tSeat")].map(r => [...r.querySelectorAll("input,select")].map(x => x.value));
+      $("tRows").innerHTML = Array.from({length: count}, (_, i) => {
+        const v = old[i] || [count === 1 ? p.weight || "" : "", vols.length === count ? vols[i] : "", "", "", "", ""];
+        const input = (name, label, k) => `<label>${label}<input class="field ${name}" inputmode="decimal" value="${esc(v[k])}"></label>`;
+        return `<div class="tSeat panel"><b>Місце ${i + 1}</b><div class="form-grid">${input("sW", "Вага, кг", 0)}${input("sV", "Об’ємна, кг", 1)}${input("sL", "Довжина, см", 2)}${input("sB", "Ширина, см", 3)}${input("sH", "Висота, см", 4)}</div>
+          <select class="sP"><option value="">Без пакування НП</option>${packs.map(k => `<option value="${esc(k.Ref)}" ${v[5] === k.Ref ? "selected" : ""}>${esc(k.Description)}</option>`).join("")}</select></div>`;
+      }).join("");
+    }
+    $("tSeats").addEventListener("input", rows);
+    rows();
+    np("Common", "getPackList", {}).then(list => { packs = list; if ($("tRows")) rows(); }).catch(() => {});
+    document.querySelector(".modal").addEventListener("input", () => out.innerHTML = "");
+    $("tCheck").onclick = async () => {
+      out.textContent = "Перевіряю…";
+      try {
+        const d = {last: $("tLast").value.trim(), first: $("tFirst").value.trim(), phone: phone380($("tPhone").value),
+          wh: $("tWh").value.trim(), door: $("tType").value === "door", street: $("tStreet").value.trim(), house: $("tHouse").value.trim(), flat: $("tFlat").value.trim(), seats: num("tSeats"), cost: num("tCost"),
+          about: $("tAbout").value.trim(), payer: $("tPayer").value};
+        if (!d.last || !d.first || !d.phone) throw new Error("Потрібні прізвище, ім’я та повний телефон");
+        if (d.door && !(d.street && d.house)) throw new Error("Вкажіть вулицю та будинок");
+        if (!d.door && !/^\d+$/.test(d.wh)) throw new Error("Вкажіть тільки номер відділення");
+        if (!(Number.isInteger(d.seats) && d.seats >= 1 && d.seats <= 30 && d.cost > 0 && d.about)) throw new Error("Перевірте місця, вартість та опис");
+        d.options = [...document.querySelectorAll(".tSeat")].map((row, i) => {
+          const val = c => Number(row.querySelector(c).value.replace(",", ".")) || 0;
+          const weight = val(".sW"), l = val(".sL"), b = val(".sB"), h = val(".sH"), vol = val(".sV");
+          const pack = row.querySelector(".sP"), sizes = l > 0 && b > 0 && h > 0;
+          if (!(weight > 0)) throw new Error(`Місце ${i + 1}: вкажіть вагу`);
+          if (!sizes && !(vol > 0)) throw new Error(`Місце ${i + 1}: вкажіть розміри або об’ємну вагу`);
+          if (pack.value && !sizes) throw new Error(`Місце ${i + 1}: для пакування потрібні всі три розміри`);
+          return {weight: String(weight), volumetricVolume: String(Math.max(0.0004, sizes ? l * b * h / 1e6 : vol / 250)),
+            ...(sizes ? {volumetricLength: String(l), volumetricWidth: String(b), volumetricHeight: String(h)} : {}),
+            ...(pack.value ? {packRef: pack.value} : {}),
+            text: `Місце ${i + 1}: ${weight} кг, ${sizes ? `${l}×${b}×${h} см` : `об’ємна ${vol} кг`}${pack.value ? ", " + pack.selectedOptions[0].textContent : ""}`};
+        });
+        d.weight = Math.round(d.options.reduce((a, o) => a + Number(o.weight), 0) * 100) / 100;
+        const found = await cities($("tCity").value.trim());
+        if (!found.length) throw new Error("Місто не знайдено");
+        out.innerHTML = `<div class="detail-line">Виберіть точне місто<select id="tFound">${found.map(c => `<option value="${esc(c.Ref)}">${esc(c.Description)}, ${esc(c.AreaDescription || "")}</option>`).join("")}</select></div><button class="primary-wide" id="tNext">Далі</button><div id="tSum"></div>`;
+        $("tFound").onchange = () => $("tSum").innerHTML = "";
+        $("tNext").onclick = async () => {
+          try {
+            const cityRef = $("tFound").value, cityName = $("tFound").selectedOptions[0].textContent;
+            const streets = d.door ? await np("Address", "getStreet", {CityRef: cityRef, FindByString: d.street, Limit: "20"}) : [];
+            if (d.door && !streets.length) throw new Error("Вулицю не знайдено. Напишіть лише частину назви.");
+            const w = d.door ? null : await warehouse(cityRef, d.wh);
+            $("tSum").innerHTML = `<div class="detail-line"><b>${esc(d.last)} ${esc(d.first)}</b>, +${d.phone}<br>${esc(cityName)}<br>${d.door ? `Адресна: буд. ${esc(d.house)}${d.flat ? ", кв. " + esc(d.flat) : ""}` : esc(w.Description)}<br>${d.options.map(o => esc(o.text)).join("<br>")}<br>Разом ${d.weight} кг, ${d.cost} грн<br>Платить: ${d.payer === "Sender" ? "ми" : "отримувач"}</div>${d.door ? `<div class="detail-line">Виберіть вулицю<select id="tStreetPick">${streets.map(x => `<option value="${esc(x.Ref)}">${esc(x.StreetsType || "")} ${esc(x.Description)}</option>`).join("")}</select></div>` : ""}<button class="primary-wide" id="tMake">✅ Створити ТТН</button>`;
+            $("tMake").onclick = () => create(p, d, cityRef, d.door ? $("tStreetPick").value : w.Ref, $("tMake"));
+          } catch (e) { $("tSum").textContent = e.message; }
+        };
+      } catch (e) { out.textContent = e.message; }
+    };
+  }
+
+  async function create(p, d, cityRef, whRef, button) {
+    button.disabled = true;
+    let sent = false;
+    try {
+      const sender = (await np("Counterparty", "getCounterparties", {CounterpartyProperty: "Sender", Page: "1"}))[0];
+      const contact = sender && (await np("Counterparty", "getCounterpartyContactPersons", {Ref: sender.Ref, Page: "1"}))[0];
+      if (!contact) throw new Error("У кабінеті не знайдено відправника");
+      const from = (await cities(FROM_CITY)).find(c => c.Description === FROM_CITY);
+      if (!from) throw new Error("Не знайдено місто відправлення");
+      const fromWh = await warehouse(from.Ref, FROM_WH);
+      const to = (await np("Counterparty", "save", {FirstName: d.first, MiddleName: "", LastName: d.last, Phone: d.phone, Email: "", CounterpartyType: "PrivatePerson", CounterpartyProperty: "Recipient"}))[0];
+      sent = true;
+      const target = d.door ? (await np("Address", "save", {CounterpartyRef: to.Ref, StreetRef: whRef, BuildingNumber: d.house, Flat: d.flat}))[0].Ref : whRef;
+      const doc = (await np("InternetDocument", "save", {
+        PayerType: d.payer, PaymentMethod: "Cash", DateTime: new Date().toLocaleDateString("uk-UA", {day: "2-digit", month: "2-digit", year: "numeric"}),
+        CargoType: "Cargo", ServiceType: d.door ? "WarehouseDoors" : "WarehouseWarehouse", Weight: String(d.weight), SeatsAmount: String(d.seats),
+        OptionsSeat: d.options.map(({text, ...o}) => o),
+        Description: d.about, Cost: String(d.cost),
+        ...(p.number ? {InfoRegClientBarcodes: String(p.number)} : {}),
+        CitySender: from.Ref, Sender: sender.Ref, SenderAddress: fromWh.Ref, ContactSender: contact.Ref, SendersPhone: phone380(contact.Phones),
+        CityRecipient: cityRef, Recipient: to.Ref, RecipientAddress: target, ContactRecipient: to.ContactPerson.data[0].Ref, RecipientsPhone: d.phone
+      }))[0];
+      const current = parcels.find(x => x.id === p.id);
+      current.ttn = doc.IntDocNumber;
+      persist(); renderList();
+      showModal("ТТН створено", `<div class="detail-line"><b>${esc(doc.IntDocNumber)}</b></div>`);
+    } catch (e) {
+      button.disabled = false;
+      alert(e.message + (sent ? "\n\nПеред повтором перевірте в кабінеті Нової Пошти, чи не створилась накладна." : ""));
+    }
+  }
+
+  function addButtons() {
+    document.querySelectorAll("#parcelList .parcel").forEach(card => {
+      const row = card.querySelector(".detail-actions");
+      const p = parcels.find(x => String(x.id) === card.dataset.card);
+      if (!p || !row || row.querySelector(".ttn-btn")) return;
+      const b = document.createElement("button");
+      b.className = "small-btn ttn-btn";
+      b.textContent = p.ttn ? `📦 ТТН ${p.ttn}` : "📦 Створити ТТН";
+      b.onclick = e => { e.stopPropagation(); openTtn(p); };
+      row.append(b);
+    });
+  }
+  new MutationObserver(addButtons).observe($("parcelList"), {childList: true});
+  addButtons();
+
+  /* редагування не стирає номер ТТН */
+  const save = $("saveBtn").onclick;
+  $("saveBtn").onclick = async () => {
+    const id = editId, ttn = parcels.find(x => x.id === id)?.ttn;
+    await save();
+    const p = ttn && parcels.find(x => x.id === id);
+    if (p) { p.ttn = ttn; persist(); renderList(); }
+  };
+})();
+</script>
 </body>
 </html>
